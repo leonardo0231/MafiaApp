@@ -1,0 +1,23 @@
+name: Android SDK and Gradle
+description: Prepare pinned platform and verify the wrapper
+inputs:
+  private:
+    description: Disable cache for signing
+    default: 'false'
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+      with:
+        distribution: temurin
+        java-version: '17'
+    - shell: bash
+      run: |
+        echo "$ANDROID_HOME/build-tools/36.0.0" >> "$GITHUB_PATH"
+        echo "$ANDROID_HOME/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
+        "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'platforms;android-37.0' 'build-tools;36.0.0' platform-tools
+    - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+      with:
+        validate-wrappers: true
+        cache-disabled: ${{ inputs.private }}
+        cache-read-only: ${{ github.ref != 'refs/heads/main' }}

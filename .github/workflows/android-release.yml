@@ -1,0 +1,115 @@
+name: Android Release
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: release-android
+  cancel-in-progress: false
+env:
+  TAG: ${{ github.ref_name }}
+jobs:
+  trusted:
+    if: github.ref_type == 'tag' && github.ref_protected
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - run: |
+          bash scripts/version.sh
+          git merge-base --is-ancestor HEAD origin/main
+          test "$(git rev-parse "$TAG^{commit}")" = "$(git rev-parse HEAD)"
+      - name: Require a new higher version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api --paginate "repos/$GITHUB_REPOSITORY/releases" --jq '.[].tag_name' > "$RUNNER_TEMP/releases"
+          ! grep -Fxq "$TAG" "$RUNNER_TEMP/releases" || exit 1
+          echo "$TAG" >> "$RUNNER_TEMP/releases"
+          [[ $(grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' "$RUNNER_TEMP/releases" | sort -V | tail -1) == "$TAG" ]]
+  checked:
+    needs: trusted
+    permissions:
+      contents: read
+    uses: ./.github/workflows/checks.yml
+    with:
+      device: true
+      release: true
+  sign:
+    needs: checked
+    runs-on: ubuntu-24.04
+    environment: release
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    env:
+      SIGN_TARGET: release
+      CERT_SHA256: ${{ vars.CERT_SHA256 }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/android
+        with:
+          private: 'true'
+      - run: bash scripts/version.sh
+      - name: Sign with environment key
+        shell: bash
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          umask 077
+          for name in ANDROID_KEYSTORE_BASE64 ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD; do
+            if [[ -z "${!name}" ]]; then echo "::error::Missing $name"; exit 1; fi
+          done
+          export ANDROID_KEYSTORE_PATH="$RUNNER_TEMP/store.jks"
+          trap 'rm -f "$ANDROID_KEYSTORE_PATH"' EXIT
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$ANDROID_KEYSTORE_PATH"
+          unset ANDROID_KEYSTORE_BASE64
+          ./gradlew --no-daemon --no-build-cache --no-configuration-cache :app:assembleRelease :app:bundleRelease
+      - if: always()
+        run: rm -f "$RUNNER_TEMP/store.jks"
+      - run: |
+          cp app/build/outputs/apk/release/app-release.apk sefr.apk
+          cp app/build/outputs/bundle/release/app-release.aab sefr.aab
+          bash scripts/verify.sh
+          git rev-parse HEAD > commit.txt
+          sha256sum sefr.apk sefr.aab commit.txt > SHA256SUMS
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: signed
+          path: |
+            sefr.apk
+            sefr.aab
+            commit.txt
+            SHA256SUMS
+          if-no-files-found: error
+          retention-days: 3
+  publish:
+    needs: sign
+    environment: release
+    permissions:
+      contents: write
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: signed
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sha256sum -c SHA256SUMS
+          test "$(cat commit.txt)" = "$GITHUB_SHA"
+          gh release create "$TAG" -R "$GITHUB_REPOSITORY" --verify-tag --generate-notes sefr.apk sefr.aab SHA256SUMS commit.txt

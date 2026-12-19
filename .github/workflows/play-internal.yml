@@ -1,0 +1,68 @@
+name: Play Internal
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        required: true
+        type: string
+        description: Approved release tag
+permissions:
+  contents: read
+jobs:
+  internal:
+    if: github.ref == 'refs/heads/main' && github.ref_protected && vars.ENABLE_PLAY_INTERNAL == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    environment: play-internal
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      TAG: ${{ inputs.tag }}
+      CERT_SHA256: ${{ vars.CERT_SHA256 }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '17'
+      - run: bash scripts/version.sh
+      - name: Check release and original signed bundle
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git merge-base --is-ancestor "$TAG^{commit}" HEAD
+          test "$(gh release view "$TAG" --json isDraft,isPrerelease --jq '.isDraft or .isPrerelease')" = false
+          gh release download "$TAG" -p sefr.aab -p SHA256SUMS -p commit.txt
+          grep -E '^[0-9a-f]{64}  (sefr\.aab|commit\.txt)$' SHA256SUMS > verified
+          test "$(wc -l < verified)" -eq 2
+          grep -q '  sefr.aab$' verified
+          grep -q '  commit.txt$' verified
+          sha256sum -c verified
+          test "$(cat commit.txt)" = "$(git rev-parse "$TAG^{commit}")"
+          bash scripts/verify.sh
+      - id: auth
+        uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3.1.0
+        with:
+          workload_identity_provider: ${{ vars.WIF_PROVIDER }}
+          service_account: ${{ vars.PLAY_SERVICE_ACCOUNT }}
+          token_format: access_token
+          access_token_scopes: https://www.googleapis.com/auth/androidpublisher
+          create_credentials_file: false
+      - name: Upload only to internal
+        env:
+          ACCESS: ${{ steps.auth.outputs.access_token }}
+        run: |
+          set -euo pipefail
+          api=https://androidpublisher.googleapis.com
+          path=androidpublisher/v3/applications/ir.saate.sefr/edits
+          request() { curl -fsS -H "Authorization: Bearer $ACCESS" "$@"; }
+          edit=$(request -X POST "$api/$path" -H 'Content-Type: application/json' -d '{}' | jq -er .id)
+          code=$(request -X POST "$api/upload/$path/$edit/bundles?uploadType=media" -H 'Content-Type: application/octet-stream' --data-binary @sefr.aab | jq -er .versionCode)
+          test "$code" = "$VERSION_CODE"
+          body=$(jq -nc --arg v "$code" '{track:"internal", releases:[{status:"completed",versionCodes:[$v]}]}')
+          request -X PUT "$api/$path/$edit/tracks/internal" -H 'Content-Type: application/json' -d "$body"
+          request -X POST "$api/$path/$edit:commit"
