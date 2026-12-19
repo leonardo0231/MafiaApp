@@ -48,13 +48,34 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/android
       - name: Start emulator
+        shell: bash
         run: |
-          sudo chmod 666 /dev/kvm
+          set -euo pipefail
+          sudo chown "$USER" /dev/kvm
+          export ANDROID_AVD_HOME="$RUNNER_TEMP/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          echo "ANDROID_AVD_HOME=$ANDROID_AVD_HOME" >> "$GITHUB_ENV"
           sdkmanager emulator 'system-images;android-35;google_apis;x86_64'
           echo no | avdmanager create avd -n table -k 'system-images;android-35;google_apis;x86_64' --device pixel_5
-          "$ANDROID_HOME/emulator/emulator" -avd table -no-window -no-snapshot -no-boot-anim -gpu swiftshader_indirect -no-audio -accel on > "$RUNNER_TEMP/emulator.log" 2>&1 &
-          timeout 300 adb wait-for-device
-          timeout 300 bash -c 'until adb shell getprop sys.boot_completed | grep -q 1; do sleep 2; done'
+          emulator="$ANDROID_HOME/emulator/emulator"
+          "$emulator" -accel-check
+          "$emulator" -list-avds
+          df -h "$RUNNER_TEMP"
+          adb start-server
+          log="$RUNNER_TEMP/emulator.log"
+          "$emulator" -avd table -port 5554 -no-window -no-snapshot -no-boot-anim \
+            -gpu swiftshader -no-audio -no-metrics -accel on -cores 2 -memory 2048 \
+            -camera-back none -camera-front none </dev/null >"$log" 2>&1 &
+          pid=$!
+          deadline=$((SECONDS + 300))
+          until timeout 8 adb -s emulator-5554 shell getprop sys.boot_completed 2>/dev/null | grep -q '^1'; do
+            if ! kill -0 "$pid" 2>/dev/null || (( SECONDS >= deadline )); then
+              adb devices
+              tail -n 100 "$log"
+              exit 1
+            fi
+            sleep 3
+          done
           adb shell input keyevent 82
       - id: device
         run: ./gradlew --no-daemon :app:connectedDebugAndroidTest
