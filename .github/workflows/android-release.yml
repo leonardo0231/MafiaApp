@@ -13,6 +13,8 @@ env:
 jobs:
   trusted:
     if: github.ref_type == 'tag' && github.ref_protected
+    outputs:
+      signing: ${{ steps.mode.outputs.signing }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -26,6 +28,13 @@ jobs:
           bash scripts/version.sh
           git merge-base --is-ancestor HEAD origin/main
           test "$(git rev-parse "$TAG^{commit}")" = "$(git rev-parse HEAD)"
+      - name: Determine where the owner keeps the release key
+        id: mode
+        run: |
+          mode=github
+          subject=$(git for-each-ref --format='%(objecttype) %(subject)' "refs/tags/$TAG")
+          if [[ "$subject" == "tag Android $TAG (local signing)" ]]; then mode=local; fi
+          echo "signing=$mode" >> "$GITHUB_OUTPUT"
       - name: Require a new higher version
         env:
           GH_TOKEN: ${{ github.token }}
@@ -42,8 +51,19 @@ jobs:
     with:
       device: true
       release: true
+  local-handoff:
+    needs: [trusted, checked]
+    if: needs.trusted.outputs.signing == 'local'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - run: |
+          echo "Checks passed for $TAG at $GITHUB_SHA. Owner signs and publishes separately using docs/release.md. No signing credentials were requested." >> "$GITHUB_STEP_SUMMARY"
   sign:
-    needs: checked
+    needs: [trusted, checked]
+    if: needs.trusted.outputs.signing == 'github'
     runs-on: ubuntu-24.04
     environment: release
     timeout-minutes: 45
