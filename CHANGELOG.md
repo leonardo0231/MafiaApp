@@ -1,3 +1,5 @@
+<div dir="rtl">
+
 # تاریخچهٔ انتشار ساعتِ صفر
 
 ## [۰٫۱٫۰](https://github.com/leonardo0231/MafiaApp/releases/tag/v0.1.0)
@@ -18,3 +20,5 @@
 ## [پیش‌انتشار آزمایشی ۰٫۱٫۰](https://github.com/leonardo0231/MafiaApp/releases/tag/debug-0.1.0-7002ffc4)
 
 خروجی Debug از [اجرای شبیه‌ساز و آزمون‌ها](https://github.com/leonardo0231/MafiaApp/actions/runs/50468788783) با شناسهٔ `ir.saate.sefr.debug` و کلید موقت runner.
+
+</div>

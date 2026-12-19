@@ -1,4 +1,8 @@
+<div dir="rtl">
+
 # حریم خصوصی و اصالت برنامه
+
+[صفحهٔ اصلی](../README.md) · [قرارداد شبکه](protocol.md) · [انتشار](release.md)
 
 ## چه اطلاعاتی روی گوشی‌ها می‌ماند؟
 
@@ -14,9 +18,13 @@
 
 مرجع دانلود، [انتشارهای مخزن leonardo0231/MafiaApp](https://github.com/leonardo0231/MafiaApp/releases) است. شناسهٔ نسخهٔ اصلی `ir.saate.sefr` و اثرانگشت SHA-256 گواهی امضای اندروید آن به شکل زیر است.
 
+<div dir="ltr">
+
 ```text
 cec26a678756bbcba496804d6be4c54c0860f8c5d1b81b173a198a2491ba5ef5
 ```
+
+</div>
 
 این گواهی خودامضای توسعه‌دهنده است. نام حساب GitHub در گواهی، تأیید هویت حقوقی توسط گیت‌هاب یا گوگل محسوب نمی‌شود. اثرانگشت گواهی در به‌روزرسانی با همین کلید ثابت می‌ماند. هش خود فایل با هر ساخت تغییر می‌کند.
 
@@ -24,17 +32,27 @@ cec26a678756bbcba496804d6be4c54c0860f8c5d1b81b173a198a2491ba5ef5
 
 از همان صفحهٔ نسخه، فایل‌های `sefr.apk` و `SHA256SUMS` را بگیرید. در PowerShell به پوشهٔ دانلود بروید و دستور زیر را اجرا کنید. خروجی باید با سطر مربوط به APK، بدون در نظر گرفتن بزرگی حروف، یکسان باشد.
 
+<div dir="ltr">
+
 ```powershell
 Get-FileHash .\sefr.apk -Algorithm SHA256
 Select-String -Path .\SHA256SUMS -Pattern '  sefr\.apk$'
 ```
 
+</div>
+
 با نصب Android Build Tools و قرار گرفتن آن در PATH، امضا و اثرانگشت گواهی را هم کنترل کنید.
+
+<div dir="ltr">
 
 ```sh
 apksigner verify --verbose --print-certs sefr.apk
 ```
 
+</div>
+
 اگر اعتبارسنجی شکست خورد یا اثرانگشت گواهی متفاوت بود، فایل را نصب نکنید. کد تأیید داخل لابی برای مقایسهٔ دو گوشی در همان اتاق است و با اثرانگشت گواهی برنامه تفاوت دارد.
 
 [راهنمای رسمی امضای اندروید](https://developer.android.com/studio/publish/app-signing)
+
+</div>

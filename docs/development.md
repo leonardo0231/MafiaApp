@@ -1,4 +1,18 @@
+<div dir="rtl">
+
 # راهنمای توسعه
+
+[صفحهٔ اصلی](../README.md) · [آزمون‌ها](tests.md) · [امضا و انتشار](release.md)
+
+## از اولین Push تا نصب بدون Android Studio
+
+۱. پوشهٔ پروژه را همراه با `.github`، فایل‌های Wrapper و دو ماژول در گیت ثبت کنید. برای اجرای عادی به کلید انتشار و حساب Play نیاز ندارید. پوشهٔ ابزار محلی، خروجی‌ها و فایل‌های کلید را به مخزن نفرستید.
+
+۲. پس از **Push origin** به بخش **Actions → Android CI** بروید. اجرای همان commit را انتخاب و موفقیت `apk` و `checks` را بررسی کنید. برای اجرای شبیه‌ساز روی همان شاخه **Run workflow** را بزنید.
+
+۳. در حالت ورود به حساب GitHub از **Artifacts** فایل `mafia-debug-xxxxxxxx` را بگیرید. این بسته ۱۴ روز نگهداری می‌شود. اگر خروجی ZIP بود آن را استخراج و `app-debug.apk` را روی همهٔ گوشی‌ها نصب کنید.
+
+۴. امضای Debug ممکن است بین اجراها تغییر کند. اگر نصب به‌عنوان به‌روزرسانی رد شد، ابتدا بازی را تمام کنید. حذف نسخهٔ قبلی اطلاعات همان برنامه را پاک می‌کند. برای آزمون‌های پیوسته [گزینهٔ QA](release.md) را ببینید.
 
 ## ساختار پروژه
 
@@ -13,11 +27,15 @@
 
 پوشهٔ دارای settings.gradle.kts را در Android Studio با پشتیبانی از AGP 9.1.1 باز کنید. در SDK Manager بسته‌های `platforms;android-37.0`، `build-tools;36.0.0` و platform-tools را نصب کنید. ANDROID_HOME یا sdk.dir محلی باید به SDK اشاره کند. در ویندوز از `.\gradlew.bat` به جای `./gradlew` استفاده کنید.
 
+<div dir="ltr">
+
 ```sh
 ./gradlew --no-daemon :game:test :app:testDebugUnitTest :app:lintDebug :app:assembleDebug
 ./gradlew :app:connectedDebugAndroidTest
 python scripts/check_audio.py
 ```
+
+</div>
 
 خروجی محلی در `app/build/outputs/apk/debug/app-debug.apk` است. شناسه‌های بسته به‌ترتیب `ir.saate.sefr.debug`، `ir.saate.sefr.qa` و `ir.saate.sefr` هستند. شناسهٔ نسخهٔ اصلی را برای حفظ مسیر به‌روزرسانی ثابت نگه دارید.
 
@@ -39,3 +57,5 @@ python scripts/check_audio.py
 در هر push، ساخت و بررسی کیفیت مستقل‌اند. در pull request یا اجرای دستی **Android CI** شبیه‌ساز هم فعال می‌شود. گزارش‌های `test-lint` و `android-tests` را در Artifacts ببینید. فایل APK موجود در اجرای ناموفق برای عیب‌یابی است.
 
 برای تغییرات قواعد، [آزمون میز هشت‌نفره](tests.md) و [راهنمای بازیکنان](play.md) را به‌روز کنید. هنگام تغییر پیام‌ها، [قرارداد ارتباط](protocol.md) و سازگاری نسخه را بررسی کنید. دستورهای امضا در [راهنمای نگهدارنده](release.md) آمده‌اند.
+
+</div>
